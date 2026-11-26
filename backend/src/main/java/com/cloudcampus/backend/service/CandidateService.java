@@ -25,7 +25,7 @@ public class CandidateService {
     public Candidate register(CandidateRegistrationRequest request) {
 
         if (candidateRepository.existsByEmail(request.getEmail())) {
-            throw new IllegalArgumentException("Email already registered");
+            throw new DuplicateEmailException("Email already registered");
         }
 
         Candidate candidate = new Candidate();
@@ -41,6 +41,13 @@ public class CandidateService {
 
         candidate.setCreatedAt(LocalDateTime.now());
 
-        return candidateRepository.save(candidate);
+        try {
+            return candidateRepository.save(candidate);
+        } catch (org.springframework.dao.DataIntegrityViolationException ex) {
+            if (candidateRepository.existsByEmail(request.getEmail())) {
+                throw new DuplicateEmailException("Email already registered");
+            }
+            throw ex;
+        }
     }
 }

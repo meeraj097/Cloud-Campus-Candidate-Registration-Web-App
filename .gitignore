@@ -31,3 +31,5 @@ frontend/dist/
 
 # Terraform lock file should be committed
 # .terraform.lock.hcl is intentionally NOT ignored
+
+.env

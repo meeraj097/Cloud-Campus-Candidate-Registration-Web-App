@@ -1,0 +1,27 @@
+name: Registration CI
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  integration:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: npm ci && npm run lint
+        working-directory: frontend
+      - name: Build and exercise registration through Nginx
+        run: |
+          echo "POSTGRES_PASSWORD=$(openssl rand -hex 24)" > .env
+          docker compose up --build -d
+          curl -fsS --retry 45 --retry-all-errors --retry-delay 2 http://localhost:3000/actuator/health
+          payload='{"firstName":"Test","lastName":"User","email":"test@example.org","password":"test-only-password"}'
+          post() { curl -sS -o response.json -w '%{http_code}' -H 'Content-Type: application/json' -d "$1" http://localhost:3000/api/candidates; }
+          test "$(post "$payload")" = 201
+          jq -e '.id and .email=="test@example.org" and (has("passwordHash")|not)' response.json
+          test "$(post "$payload")" = 409
+          test "$(post '{}')" = 400
+      - if: always()
+        run: docker compose down -v
